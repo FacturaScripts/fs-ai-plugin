@@ -203,7 +203,9 @@ El MCP permite crear, actualizar y eliminar registros en las entidades principal
 
 **Productos:** `create_producto`, `update_producto`, `delete_producto`, `create_variante`, `update_variante`, `delete_variante`, `create_familia`, `update_familia`, `delete_familia`
 
-**Documentos de venta:** `create_presupuesto_cliente`, `update_presupuesto_cliente`, `delete_presupuesto_cliente`, `create_pedido_cliente`, `update_pedido_cliente`, `delete_pedido_cliente`, `create_albaran_cliente`, `update_albaran_cliente`, `delete_albaran_cliente`, `create_factura_cliente`, `update_factura_cliente`, `delete_factura_cliente`
+**Documentos de venta:** `create_presupuesto_cliente`, `update_presupuesto_cliente`, `delete_presupuesto_cliente`, `create_pedido_cliente`, `update_pedido_cliente`, `delete_pedido_cliente`, `create_albaran_cliente`, `update_albaran_cliente`, `delete_albaran_cliente`, `create_factura_cliente`, `create_factura_rectificativa_cliente`, `update_factura_cliente`, `delete_factura_cliente`
+
+`create_factura_rectificativa_cliente` rectifica una factura completa o solo las líneas indicadas en `lineas` y guarda el motivo en `motivorect`. En las herramientas `create_*` de documentos de venta y compra, cada línea admite `codretencion`. Los dos campos requieren FacturaScripts 2026.72 o posterior.
 
 **Documentos de compra:** `create_presupuesto_proveedor`, `update_presupuesto_proveedor`, `delete_presupuesto_proveedor`, `create_pedido_proveedor`, `update_pedido_proveedor`, `delete_pedido_proveedor`, `create_albaran_proveedor`, `update_albaran_proveedor`, `delete_albaran_proveedor`, `create_factura_proveedor`, `update_factura_proveedor`, `delete_factura_proveedor`
 

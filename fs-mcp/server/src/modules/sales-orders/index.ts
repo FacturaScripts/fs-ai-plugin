@@ -488,6 +488,7 @@ interface LineaDocumento {
   dtopor?: number;
   dtopor2?: number;
   codimpuesto?: string;
+  codretencion?: string;
   excepcioniva?: string;
   suplido?: boolean;
   coste?: number;
@@ -528,6 +529,59 @@ interface CreateDocumentoClienteParams {
   finoferta?: string;
 }
 
+/** Línea de la factura original que se rectifica, con la cantidad a devolver. */
+interface LineaRectificativa {
+  idlinea: number;
+  cantidad: number;
+}
+
+/** Parámetros de create_factura_rectificativa_cliente. */
+interface CreateFacturaRectificativaParams {
+  connection?: string;
+  idfactura: number;
+  fecha: string;
+  lineas?: LineaRectificativa[];
+  hora?: string;
+  codserie?: string;
+  motivorect?: string;
+  observaciones?: string;
+  idestado?: number;
+  nick?: string;
+}
+
+/**
+ * Convierte las líneas a rectificar en los campos refund_<idlinea> que espera la API.
+ * Rechaza lo que la API interpretaría como «rectificar la factura completa»: una lista
+ * vacía o cantidades a 0. Sin lista no devuelve campos y se rectifican todas las líneas.
+ */
+function refundFields(lineas?: LineaRectificativa[]): Record<string, number> {
+  if (lineas === undefined || lineas === null) {
+    return {};
+  }
+  if (lineas.length === 0) {
+    throw new Error('"lineas" está vacío: indica al menos una línea u omítelo para rectificar la factura completa.');
+  }
+
+  const fields: Record<string, number> = {};
+  for (const linea of lineas) {
+    const idlinea = Number(linea.idlinea);
+    const cantidad = Number(linea.cantidad);
+    if (!Number.isInteger(idlinea) || idlinea <= 0) {
+      throw new Error('Cada elemento de "lineas" necesita un "idlinea" entero y positivo.');
+    }
+    if (!Number.isFinite(cantidad) || cantidad === 0) {
+      throw new Error(`La línea ${idlinea} necesita una "cantidad" distinta de 0; omite las líneas que no se rectifican.`);
+    }
+
+    const key = `refund_${idlinea}`;
+    if (key in fields) {
+      throw new Error(`La línea ${idlinea} está repetida en "lineas".`);
+    }
+    fields[key] = cantidad;
+  }
+  return fields;
+}
+
 interface DeleteDocumentoClienteParams {
   connection: string;
   id: number;
@@ -556,6 +610,7 @@ export const salesOrdersWriteTools: Tool[] = [
               pvpunitario: { type: 'number', description: 'Precio unitario' },
               dtopor: { type: 'number', description: 'Descuento en porcentaje' },
               codimpuesto: { type: 'string', description: 'Código de impuesto (ej: IVA21)' },
+              codretencion: { type: 'string', description: 'Código de la retención (IRPF) de la línea, ver get_retenciones. Fija también su porcentaje de IRPF; si se omite, la línea hereda la del cliente. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar' },
               coste: { type: 'number', description: 'Precio de coste de la línea' },
               orden: { type: 'number', description: 'Orden de la línea en el documento' },
               actualizastock: { type: 'boolean', description: 'Si actualiza el stock al registrar' },
@@ -592,6 +647,37 @@ export const salesOrdersWriteTools: Tool[] = [
     },
   },
   {
+    name: 'create_factura_rectificativa_cliente',
+    description: 'Crea la factura rectificativa (abono o devolución) de una factura de cliente, completa o solo de algunas líneas, usando el endpoint /crearFacturaRectificativaCliente. Enlaza la factura original, pone las cantidades en negativo y, si la original estaba pagada, marca la rectificativa como pagada. Si la original era editable, la pasa a un estado no editable. No se puede rectificar una rectificativa.',
+    inputSchema: {
+      type: 'object' as const,
+      properties: {
+        connection: { type: 'string', description: 'Clave de conexión' },
+        idfactura: { type: 'number', description: 'ID de la factura original que se rectifica (obligatorio)' },
+        fecha: { type: 'string', description: 'Fecha de la rectificativa (YYYY-MM-DD, obligatorio)' },
+        lineas: {
+          type: 'array',
+          description: 'Líneas de la factura original a rectificar. Si se omite, se rectifica la factura completa',
+          items: {
+            type: 'object',
+            properties: {
+              idlinea: { type: 'number', description: 'ID de la línea en la factura original (idlinea de get_lineafacturaclientes); debe ser de esa factura' },
+              cantidad: { type: 'number', description: 'Cantidad a rectificar, con el mismo signo que en la factura original: la API la cambia de signo' },
+            },
+            required: ['idlinea', 'cantidad'],
+          },
+        },
+        motivorect: { type: 'string', description: 'Motivo de la rectificación. Claves del core: ES_80_1_2_6 (devoluciones, descuentos, cambios de precio), ES_80_3 (concurso de acreedores), ES_80_4 (créditos incobrables) y ES_OTHER (otras causas); los plugins pueden añadir otras. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar' },
+        codserie: { type: 'string', description: 'Código de serie de la rectificativa. Si se omite, usa la de la factura original' },
+        hora: { type: 'string', description: 'Hora de la rectificativa (HH:MM:SS). Si se omite, la actual' },
+        observaciones: { type: 'string', description: 'Observaciones' },
+        idestado: { type: 'number', description: 'ID del estado de la rectificativa. Si se omite, el de la factura original' },
+        nick: { type: 'string', description: 'Usuario que crea la rectificativa' },
+      },
+      required: ['connection', 'idfactura', 'fecha'],
+    },
+  },
+  {
     name: 'delete_factura_cliente',
     description: 'Elimina una factura de cliente. Precaución: operación irreversible.',
     inputSchema: {
@@ -624,6 +710,7 @@ export const salesOrdersWriteTools: Tool[] = [
               pvpunitario: { type: 'number', description: 'Precio unitario' },
               dtopor: { type: 'number', description: 'Descuento en porcentaje' },
               codimpuesto: { type: 'string', description: 'Código de impuesto' },
+              codretencion: { type: 'string', description: 'Código de la retención (IRPF) de la línea, ver get_retenciones. Fija también su porcentaje de IRPF; si se omite, la línea hereda la del cliente. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar' },
               coste: { type: 'number', description: 'Precio de coste de la línea' },
               orden: { type: 'number', description: 'Orden de la línea en el documento' },
               actualizastock: { type: 'boolean', description: 'Si actualiza el stock al registrar' },
@@ -690,6 +777,7 @@ export const salesOrdersWriteTools: Tool[] = [
               pvpunitario: { type: 'number', description: 'Precio unitario' },
               dtopor: { type: 'number', description: 'Descuento en porcentaje' },
               codimpuesto: { type: 'string', description: 'Código de impuesto' },
+              codretencion: { type: 'string', description: 'Código de la retención (IRPF) de la línea, ver get_retenciones. Fija también su porcentaje de IRPF; si se omite, la línea hereda la del cliente. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar' },
               coste: { type: 'number', description: 'Precio de coste de la línea' },
               orden: { type: 'number', description: 'Orden de la línea en el documento' },
               actualizastock: { type: 'boolean', description: 'Si actualiza el stock al registrar' },
@@ -757,6 +845,7 @@ export const salesOrdersWriteTools: Tool[] = [
               pvpunitario: { type: 'number', description: 'Precio unitario' },
               dtopor: { type: 'number', description: 'Descuento en porcentaje' },
               codimpuesto: { type: 'string', description: 'Código de impuesto' },
+              codretencion: { type: 'string', description: 'Código de la retención (IRPF) de la línea, ver get_retenciones. Fija también su porcentaje de IRPF; si se omite, la línea hereda la del cliente. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar' },
               coste: { type: 'number', description: 'Precio de coste de la línea' },
               orden: { type: 'number', description: 'Orden de la línea en el documento' },
               actualizastock: { type: 'boolean', description: 'Si actualiza el stock al registrar' },
@@ -1096,6 +1185,14 @@ export async function handleSalesOrdersTool(
             const { connection, lineas, ...rest } = params;
             const body = { ...rest, lineas: JSON.stringify(lineas) };
             const result = await fsClient.post('/crearFacturaCliente', body, connection);
+            return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
+          }
+
+          case 'create_factura_rectificativa_cliente': {
+            const params = input as any as CreateFacturaRectificativaParams;
+            const { connection, lineas, ...rest } = params;
+            const body = { ...rest, ...refundFields(lineas) };
+            const result = await fsClient.post('/crearFacturaRectificativaCliente', body, connection);
             return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
           }
 

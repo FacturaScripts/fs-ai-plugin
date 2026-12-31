@@ -415,6 +415,7 @@ interface LineaDocumentoProveedor {
   dtopor?: number;
   dtopor2?: number;
   codimpuesto?: string;
+  codretencion?: string;
   excepcioniva?: string;
   coste?: number;
   orden?: number;
@@ -481,6 +482,7 @@ export const purchasingWriteTools: Tool[] = [
               pvpunitario: { type: 'number', description: 'Precio unitario' },
               dtopor: { type: 'number', description: 'Descuento en porcentaje' },
               codimpuesto: { type: 'string', description: 'Código de impuesto' },
+              codretencion: { type: 'string', description: 'Código de la retención (IRPF) de la línea, ver get_retenciones. Fija también su porcentaje de IRPF; si se omite, la línea hereda la del proveedor. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar' },
               dtopor2: { type: 'number', description: 'Segundo descuento en porcentaje' },
               excepcioniva: { type: 'string', description: 'Excepción de IVA' },
               coste: { type: 'number', description: 'Precio de coste de la línea' },
@@ -550,6 +552,7 @@ export const purchasingWriteTools: Tool[] = [
               dtopor: { type: 'number', description: 'Descuento en porcentaje' },
               dtopor2: { type: 'number', description: 'Segundo descuento en porcentaje' },
               codimpuesto: { type: 'string', description: 'Código de impuesto' },
+              codretencion: { type: 'string', description: 'Código de la retención (IRPF) de la línea, ver get_retenciones. Fija también su porcentaje de IRPF; si se omite, la línea hereda la del proveedor. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar' },
               excepcioniva: { type: 'string', description: 'Excepción de IVA' },
               coste: { type: 'number', description: 'Precio de coste de la línea' },
               orden: { type: 'number', description: 'Orden de la línea en el documento' },
@@ -616,6 +619,7 @@ export const purchasingWriteTools: Tool[] = [
               dtopor: { type: 'number', description: 'Descuento en porcentaje' },
               dtopor2: { type: 'number', description: 'Segundo descuento en porcentaje' },
               codimpuesto: { type: 'string', description: 'Código de impuesto' },
+              codretencion: { type: 'string', description: 'Código de la retención (IRPF) de la línea, ver get_retenciones. Fija también su porcentaje de IRPF; si se omite, la línea hereda la del proveedor. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar' },
               excepcioniva: { type: 'string', description: 'Excepción de IVA' },
               coste: { type: 'number', description: 'Precio de coste de la línea' },
               orden: { type: 'number', description: 'Orden de la línea en el documento' },
@@ -683,6 +687,7 @@ export const purchasingWriteTools: Tool[] = [
               dtopor: { type: 'number', description: 'Descuento en porcentaje' },
               dtopor2: { type: 'number', description: 'Segundo descuento en porcentaje' },
               codimpuesto: { type: 'string', description: 'Código de impuesto' },
+              codretencion: { type: 'string', description: 'Código de la retención (IRPF) de la línea, ver get_retenciones. Fija también su porcentaje de IRPF; si se omite, la línea hereda la del proveedor. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar' },
               excepcioniva: { type: 'string', description: 'Excepción de IVA' },
               coste: { type: 'number', description: 'Precio de coste de la línea' },
               orden: { type: 'number', description: 'Orden de la línea en el documento' },

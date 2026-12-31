@@ -72021,6 +72021,31 @@ var salesOrdersTools = [
     }
   }
 ];
+function refundFields(lineas) {
+  if (lineas === void 0 || lineas === null) {
+    return {};
+  }
+  if (lineas.length === 0) {
+    throw new Error('"lineas" est\xE1 vac\xEDo: indica al menos una l\xEDnea u om\xEDtelo para rectificar la factura completa.');
+  }
+  const fields = {};
+  for (const linea of lineas) {
+    const idlinea = Number(linea.idlinea);
+    const cantidad = Number(linea.cantidad);
+    if (!Number.isInteger(idlinea) || idlinea <= 0) {
+      throw new Error('Cada elemento de "lineas" necesita un "idlinea" entero y positivo.');
+    }
+    if (!Number.isFinite(cantidad) || cantidad === 0) {
+      throw new Error(`La l\xEDnea ${idlinea} necesita una "cantidad" distinta de 0; omite las l\xEDneas que no se rectifican.`);
+    }
+    const key = `refund_${idlinea}`;
+    if (key in fields) {
+      throw new Error(`La l\xEDnea ${idlinea} est\xE1 repetida en "lineas".`);
+    }
+    fields[key] = cantidad;
+  }
+  return fields;
+}
 var salesOrdersWriteTools = [
   // ── Facturas de cliente ──
   {
@@ -72043,6 +72068,7 @@ var salesOrdersWriteTools = [
               pvpunitario: { type: "number", description: "Precio unitario" },
               dtopor: { type: "number", description: "Descuento en porcentaje" },
               codimpuesto: { type: "string", description: "C\xF3digo de impuesto (ej: IVA21)" },
+              codretencion: { type: "string", description: "C\xF3digo de la retenci\xF3n (IRPF) de la l\xEDnea, ver get_retenciones. Fija tambi\xE9n su porcentaje de IRPF; si se omite, la l\xEDnea hereda la del cliente. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar" },
               coste: { type: "number", description: "Precio de coste de la l\xEDnea" },
               orden: { type: "number", description: "Orden de la l\xEDnea en el documento" },
               actualizastock: { type: "boolean", description: "Si actualiza el stock al registrar" },
@@ -72079,6 +72105,37 @@ var salesOrdersWriteTools = [
     }
   },
   {
+    name: "create_factura_rectificativa_cliente",
+    description: "Crea la factura rectificativa (abono o devoluci\xF3n) de una factura de cliente, completa o solo de algunas l\xEDneas, usando el endpoint /crearFacturaRectificativaCliente. Enlaza la factura original, pone las cantidades en negativo y, si la original estaba pagada, marca la rectificativa como pagada. Si la original era editable, la pasa a un estado no editable. No se puede rectificar una rectificativa.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        connection: { type: "string", description: "Clave de conexi\xF3n" },
+        idfactura: { type: "number", description: "ID de la factura original que se rectifica (obligatorio)" },
+        fecha: { type: "string", description: "Fecha de la rectificativa (YYYY-MM-DD, obligatorio)" },
+        lineas: {
+          type: "array",
+          description: "L\xEDneas de la factura original a rectificar. Si se omite, se rectifica la factura completa",
+          items: {
+            type: "object",
+            properties: {
+              idlinea: { type: "number", description: "ID de la l\xEDnea en la factura original (idlinea de get_lineafacturaclientes); debe ser de esa factura" },
+              cantidad: { type: "number", description: "Cantidad a rectificar, con el mismo signo que en la factura original: la API la cambia de signo" }
+            },
+            required: ["idlinea", "cantidad"]
+          }
+        },
+        motivorect: { type: "string", description: "Motivo de la rectificaci\xF3n. Claves del core: ES_80_1_2_6 (devoluciones, descuentos, cambios de precio), ES_80_3 (concurso de acreedores), ES_80_4 (cr\xE9ditos incobrables) y ES_OTHER (otras causas); los plugins pueden a\xF1adir otras. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar" },
+        codserie: { type: "string", description: "C\xF3digo de serie de la rectificativa. Si se omite, usa la de la factura original" },
+        hora: { type: "string", description: "Hora de la rectificativa (HH:MM:SS). Si se omite, la actual" },
+        observaciones: { type: "string", description: "Observaciones" },
+        idestado: { type: "number", description: "ID del estado de la rectificativa. Si se omite, el de la factura original" },
+        nick: { type: "string", description: "Usuario que crea la rectificativa" }
+      },
+      required: ["connection", "idfactura", "fecha"]
+    }
+  },
+  {
     name: "delete_factura_cliente",
     description: "Elimina una factura de cliente. Precauci\xF3n: operaci\xF3n irreversible.",
     inputSchema: {
@@ -72111,6 +72168,7 @@ var salesOrdersWriteTools = [
               pvpunitario: { type: "number", description: "Precio unitario" },
               dtopor: { type: "number", description: "Descuento en porcentaje" },
               codimpuesto: { type: "string", description: "C\xF3digo de impuesto" },
+              codretencion: { type: "string", description: "C\xF3digo de la retenci\xF3n (IRPF) de la l\xEDnea, ver get_retenciones. Fija tambi\xE9n su porcentaje de IRPF; si se omite, la l\xEDnea hereda la del cliente. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar" },
               coste: { type: "number", description: "Precio de coste de la l\xEDnea" },
               orden: { type: "number", description: "Orden de la l\xEDnea en el documento" },
               actualizastock: { type: "boolean", description: "Si actualiza el stock al registrar" },
@@ -72177,6 +72235,7 @@ var salesOrdersWriteTools = [
               pvpunitario: { type: "number", description: "Precio unitario" },
               dtopor: { type: "number", description: "Descuento en porcentaje" },
               codimpuesto: { type: "string", description: "C\xF3digo de impuesto" },
+              codretencion: { type: "string", description: "C\xF3digo de la retenci\xF3n (IRPF) de la l\xEDnea, ver get_retenciones. Fija tambi\xE9n su porcentaje de IRPF; si se omite, la l\xEDnea hereda la del cliente. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar" },
               coste: { type: "number", description: "Precio de coste de la l\xEDnea" },
               orden: { type: "number", description: "Orden de la l\xEDnea en el documento" },
               actualizastock: { type: "boolean", description: "Si actualiza el stock al registrar" },
@@ -72244,6 +72303,7 @@ var salesOrdersWriteTools = [
               pvpunitario: { type: "number", description: "Precio unitario" },
               dtopor: { type: "number", description: "Descuento en porcentaje" },
               codimpuesto: { type: "string", description: "C\xF3digo de impuesto" },
+              codretencion: { type: "string", description: "C\xF3digo de la retenci\xF3n (IRPF) de la l\xEDnea, ver get_retenciones. Fija tambi\xE9n su porcentaje de IRPF; si se omite, la l\xEDnea hereda la del cliente. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar" },
               coste: { type: "number", description: "Precio de coste de la l\xEDnea" },
               orden: { type: "number", description: "Orden de la l\xEDnea en el documento" },
               actualizastock: { type: "boolean", description: "Si actualiza el stock al registrar" },
@@ -72559,6 +72619,13 @@ async function handleSalesOrdersTool(name, args) {
       const { connection, lineas, ...rest } = params;
       const body = { ...rest, lineas: JSON.stringify(lineas) };
       const result = await fsClient.post("/crearFacturaCliente", body, connection);
+      return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
+    }
+    case "create_factura_rectificativa_cliente": {
+      const params = input;
+      const { connection, lineas, ...rest } = params;
+      const body = { ...rest, ...refundFields(lineas) };
+      const result = await fsClient.post("/crearFacturaRectificativaCliente", body, connection);
       return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
     }
     case "delete_factura_cliente": {
@@ -73002,6 +73069,7 @@ var purchasingWriteTools = [
               pvpunitario: { type: "number", description: "Precio unitario" },
               dtopor: { type: "number", description: "Descuento en porcentaje" },
               codimpuesto: { type: "string", description: "C\xF3digo de impuesto" },
+              codretencion: { type: "string", description: "C\xF3digo de la retenci\xF3n (IRPF) de la l\xEDnea, ver get_retenciones. Fija tambi\xE9n su porcentaje de IRPF; si se omite, la l\xEDnea hereda la del proveedor. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar" },
               dtopor2: { type: "number", description: "Segundo descuento en porcentaje" },
               excepcioniva: { type: "string", description: "Excepci\xF3n de IVA" },
               coste: { type: "number", description: "Precio de coste de la l\xEDnea" },
@@ -73071,6 +73139,7 @@ var purchasingWriteTools = [
               dtopor: { type: "number", description: "Descuento en porcentaje" },
               dtopor2: { type: "number", description: "Segundo descuento en porcentaje" },
               codimpuesto: { type: "string", description: "C\xF3digo de impuesto" },
+              codretencion: { type: "string", description: "C\xF3digo de la retenci\xF3n (IRPF) de la l\xEDnea, ver get_retenciones. Fija tambi\xE9n su porcentaje de IRPF; si se omite, la l\xEDnea hereda la del proveedor. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar" },
               excepcioniva: { type: "string", description: "Excepci\xF3n de IVA" },
               coste: { type: "number", description: "Precio de coste de la l\xEDnea" },
               orden: { type: "number", description: "Orden de la l\xEDnea en el documento" },
@@ -73137,6 +73206,7 @@ var purchasingWriteTools = [
               dtopor: { type: "number", description: "Descuento en porcentaje" },
               dtopor2: { type: "number", description: "Segundo descuento en porcentaje" },
               codimpuesto: { type: "string", description: "C\xF3digo de impuesto" },
+              codretencion: { type: "string", description: "C\xF3digo de la retenci\xF3n (IRPF) de la l\xEDnea, ver get_retenciones. Fija tambi\xE9n su porcentaje de IRPF; si se omite, la l\xEDnea hereda la del proveedor. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar" },
               excepcioniva: { type: "string", description: "Excepci\xF3n de IVA" },
               coste: { type: "number", description: "Precio de coste de la l\xEDnea" },
               orden: { type: "number", description: "Orden de la l\xEDnea en el documento" },
@@ -73204,6 +73274,7 @@ var purchasingWriteTools = [
               dtopor: { type: "number", description: "Descuento en porcentaje" },
               dtopor2: { type: "number", description: "Segundo descuento en porcentaje" },
               codimpuesto: { type: "string", description: "C\xF3digo de impuesto" },
+              codretencion: { type: "string", description: "C\xF3digo de la retenci\xF3n (IRPF) de la l\xEDnea, ver get_retenciones. Fija tambi\xE9n su porcentaje de IRPF; si se omite, la l\xEDnea hereda la del proveedor. Requiere FacturaScripts 2026.72 o posterior: las versiones anteriores lo ignoran sin avisar" },
               excepcioniva: { type: "string", description: "Excepci\xF3n de IVA" },
               coste: { type: "number", description: "Precio de coste de la l\xEDnea" },
               orden: { type: "number", description: "Orden de la l\xEDnea en el documento" },
